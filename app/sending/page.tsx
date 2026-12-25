@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useWallet } from "@/hooks/useWallet";
 import { useStreams } from "@/hooks/useStreams";
 import { StreamCard } from "@/components/stream/StreamCard";
@@ -21,10 +21,53 @@ import {
   type StreamSort,
 } from "@/lib/streamList";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
-import { Spinner } from "@/components/ui/Spinner";
-import { CardSkeletonGrid } from "@/components/ui/CardSkeleton";
 import { formatTokenAmount } from "@/lib/format";
 import { groupOutgoingByToken } from "@/lib/outgoingTotals";
+import type { Stream } from "@/types";
+
+interface StreamCardWithCancelProps {
+  stream: Stream;
+  connectedAddress: string | null;
+  onCancelled: () => Promise<void>;
+}
+
+/**
+ * Wraps StreamCard with a stable CancelButton action. Extracting this into its
+ * own memo'd component means the `actions` prop passed to StreamCard keeps a
+ * stable reference across parent re-renders, so React.memo on StreamCard can
+ * do its job and skip re-renders that aren't caused by data changes.
+ */
+const StreamCardWithCancel = memo(function StreamCardWithCancel({
+  stream,
+  connectedAddress,
+  onCancelled,
+}: StreamCardWithCancelProps) {
+  return (
+    <StreamCard
+      stream={stream}
+      role="sender"
+      actions={
+        <CancelButton
+          streamId={stream.id}
+          senderAddress={stream.sender}
+          connectedAddress={connectedAddress}
+          cancellable={
+            stream.cancellable &&
+            (stream.status === "active" ||
+              stream.status === "cliff" ||
+              // The contract allows cancelling any stream that is not
+              // Cancelled or Completed, including Pending/scheduled ones.
+              // A scheduled stream that hasn't started refunds the sender in full.
+              stream.status === "scheduled")
+          }
+          tokenSymbol={stream.token.symbol}
+          tokenDecimals={stream.token.decimals}
+          onCancelled={onCancelled}
+        />
+      }
+    />
+  );
+});
 
 export default function SendingPage() {
   const wallet = useWallet();
@@ -153,28 +196,10 @@ export default function SendingPage() {
         <ul className="grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {visibleStreams.map((stream) => (
             <li key={stream.id}>
-              <StreamCard
+              <StreamCardWithCancel
                 stream={stream}
-                role="sender"
-                actions={
-                  <CancelButton
-                    streamId={stream.id}
-                    senderAddress={stream.sender}
-                    connectedAddress={wallet.publicKey}
-                    cancellable={
-                      stream.cancellable &&
-                      (stream.status === "active" ||
-                        stream.status === "cliff" ||
-                        // The contract allows cancelling any stream that is not
-                        // Cancelled or Completed, including Pending/scheduled ones.
-                        // A scheduled stream that hasn't started refunds the sender in full.
-                        stream.status === "scheduled")
-                    }
-                    tokenSymbol={stream.token.symbol}
-                    tokenDecimals={stream.token.decimals}
-                    onCancelled={refetch}
-                  />
-                }
+                connectedAddress={wallet.publicKey}
+                onCancelled={refetch}
               />
             </li>
           ))}

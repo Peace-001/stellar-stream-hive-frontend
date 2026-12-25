@@ -10,7 +10,7 @@ vi.mock("next/link", () => ({
 import Link from "next/link";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { LiveBalance } from "./LiveBalance";
-import { StreamCard } from "./StreamCard";
+import { StreamCard, StreamCardInner } from "./StreamCard";
 
 const SENDER = "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7";
 const RECIPIENT = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
@@ -32,7 +32,7 @@ const STREAM: Stream = {
 
 describe("StreamCard", () => {
   describe("as the sender", () => {
-    const element = StreamCard({ stream: STREAM, role: "sender" });
+    const element = StreamCardInner({ stream: STREAM, role: "sender" });
 
     it("shows the recipient as the counterpart", () => {
       const text = textOf(element);
@@ -53,7 +53,7 @@ describe("StreamCard", () => {
   });
 
   describe("as the recipient", () => {
-    const element = StreamCard({ stream: STREAM, role: "recipient" });
+    const element = StreamCardInner({ stream: STREAM, role: "recipient" });
 
     it("shows the sender as the counterpart", () => {
       const text = textOf(element);
@@ -74,17 +74,24 @@ describe("StreamCard", () => {
     });
 
     it("freezes the live balance for a completed stream", () => {
-      const completed = StreamCard({ stream: { ...STREAM, status: "completed" }, role: "recipient" });
+      const completed = StreamCardInner({ stream: { ...STREAM, status: "completed" }, role: "recipient" });
       const [balance] = findAll(completed, (el) => el.type === LiveBalance);
       expect(balance.props.enabled).toBe(false);
     });
   });
 
   it("links to the stream detail page and renders the provided actions", () => {
-    const element = StreamCard({ stream: STREAM, role: "sender", actions: <span>Cancel stream</span> });
+    const element = StreamCardInner({ stream: STREAM, role: "sender", actions: <span>Cancel stream</span> });
     const [link] = findAll(element, (el) => el.type === Link);
 
     expect(link.props.href).toBe("/streams/42");
     expect(textOf(element)).toContain("Cancel stream");
+  });
+
+  it("is exported as a memoized component", () => {
+    // StreamCard should be a React.memo component (has a $$typeof symbol and
+    // .type pointing back to the inner function).
+    expect(StreamCard).toHaveProperty("$$typeof");
+    expect(StreamCard).toHaveProperty("type", StreamCardInner);
   });
 });

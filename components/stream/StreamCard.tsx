@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { memo } from "react";
 import { format, formatDistanceToNow } from "date-fns";
 import type { Stream } from "@/types";
 import { formatTokenAmount, shortenAddress } from "@/lib/format";
@@ -17,8 +18,14 @@ export interface StreamCardProps {
   actions?: React.ReactNode;
 }
 
-/** A compact summary card for a stream, used on the Sending and Receiving pages. */
-export function StreamCard({ stream, role, actions }: StreamCardProps) {
+/**
+ * A compact summary card for a stream, used on the Sending and Receiving pages.
+ *
+ * Wrapped in React.memo so that LiveBalance ticks (which setState inside
+ * useLiveBalance) only re-render the card whose data actually changed, rather
+ * than every sibling in the list.
+ */
+export function StreamCardInner({ stream, role, actions }: StreamCardProps) {
   const counterpartLabel = role === "sender" ? "Recipient" : "Sender";
   const counterpartAddress = role === "sender" ? stream.recipient : stream.sender;
   const isLive = stream.status === "active" || stream.status === "cliff";
@@ -127,3 +134,12 @@ export function StreamCard({ stream, role, actions }: StreamCardProps) {
     </Card>
   );
 }
+
+/**
+ * Exported as a memoized component so that the per-second LiveBalance tick
+ * only triggers a re-render on the card whose withdrawable amount changed,
+ * not every sibling in the list. The `stream` prop is compared by reference
+ * (identity) which is correct: the parent only produces a new object when
+ * the indexer returns fresh data.
+ */
+export const StreamCard = memo(StreamCardInner);
