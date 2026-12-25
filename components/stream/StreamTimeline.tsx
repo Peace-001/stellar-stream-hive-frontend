@@ -29,8 +29,8 @@ export function StreamTimeline({
   simulatedReference,
   enabled = true,
 }: StreamTimelineProps) {
-  const sharedReference = useLedgerSnapshot({ enabled: enabled && !simulatedReference });
-  const reference: LedgerSnapshot | null = simulatedReference ?? sharedReference;
+  const { snapshot: sharedSnapshot } = useLedgerSnapshot({ enabled: enabled && !simulatedReference });
+  const reference: LedgerSnapshot | null = simulatedReference ?? sharedSnapshot ?? null;
   const [, setTick] = useState(0);
 
   useEffect(() => {

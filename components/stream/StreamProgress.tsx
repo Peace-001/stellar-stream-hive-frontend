@@ -34,7 +34,7 @@ export function StreamProgress({
 
   // Share a single ledger snapshot across the stream detail page instead of
   // letting each component poll `getLatestLedger` on its own.
-  const { reference, status } = useLedgerSnapshot({ simulatedReference, enabled });
+  const { snapshot, isLoading: snapshotLoading, error: snapshotError } = useLedgerSnapshot({ simulatedReference, enabled });
 
   const state = useLiveBalance({
     totalAmount: total,
@@ -42,11 +42,11 @@ export function StreamProgress({
     startLedger,
     endLedger,
     cliffLedger,
-    reference,
+    simulatedReference: snapshot ?? undefined,
     enabled,
   });
 
-  if (!reference) {
+  if (!snapshot) {
     return (
       <div>
         <div className="mb-2 flex items-center justify-between text-sm">
@@ -59,11 +59,11 @@ export function StreamProgress({
           aria-valuemax={100}
           aria-valuenow={0}
           aria-label="Stream progress"
-          aria-busy={status === "loading"}
+          aria-busy={snapshotLoading}
           className="h-2 w-full overflow-hidden rounded-full bg-border"
         />
         <div className="mt-4 text-sm text-muted">
-          {status === "error" ? "Unable to load ledger data." : "Loading stream progress…"}
+          {snapshotError ? "Unable to load ledger data." : "Loading stream progress…"}
         </div>
       </div>
     );

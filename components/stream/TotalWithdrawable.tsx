@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { fetchLatestLedgerSnapshot, type LedgerSnapshot } from "@/lib/stellar";
+import { useLedgerSnapshot } from "@/hooks/useLedgerSnapshot";
 import { computeWithdrawable, estimateCurrentLedger } from "@/lib/streaming";
 import { formatTokenAmount } from "@/lib/format";
 import type { Stream } from "@/types";
-import { RESYNC_MS, TICK_MS } from "@/lib/constants";
+import { TICK_MS } from "@/lib/constants";
+import { useEffect, useState } from "react";
 
 export interface TotalWithdrawableProps {
   streams: Stream[];
@@ -13,37 +13,19 @@ export interface TotalWithdrawableProps {
 
 /**
  * Aggregates the live withdrawable balance across multiple streams that
- * share the same token, ticking once per second off a single shared ledger
- * reference (rather than one RPC poll per card).
+ * share the same token, ticking once per second off the page-level shared
+ * ledger snapshot rather than issuing its own independent RPC poll.
  */
 export function TotalWithdrawable({ streams }: TotalWithdrawableProps) {
-  const [reference, setReference] = useState<LedgerSnapshot | null>(null);
+  const { snapshot } = useLedgerSnapshot();
   const [, setTick] = useState(0);
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    function sync() {
-      fetchLatestLedgerSnapshot()
-        .then((snap) => {
-          if (mountedRef.current) setReference(snap);
-        })
-        .catch(() => undefined);
-    }
-    sync();
-    const resync = setInterval(sync, RESYNC_MS);
-    return () => {
-      mountedRef.current = false;
-      clearInterval(resync);
-    };
-  }, []);
 
   useEffect(() => {
     const tick = setInterval(() => setTick((t) => t + 1), TICK_MS);
     return () => clearInterval(tick);
   }, []);
 
-  if (streams.length === 0 || !reference) return null;
+  if (streams.length === 0 || !snapshot) return null;
 
   // Only aggregate cleanly when every stream shares a token; mixed-token
   // portfolios are shown per-card instead of summed into one misleading number.
@@ -54,8 +36,8 @@ export function TotalWithdrawable({ streams }: TotalWithdrawableProps) {
   if (!sameToken) return null;
 
   const currentLedger = estimateCurrentLedger({
-    lastKnownLedger: reference.ledger,
-    lastKnownLedgerTimestampMs: reference.timestampMs,
+    lastKnownLedger: snapshot.ledger,
+    lastKnownLedgerTimestampMs: snapshot.timestampMs,
   });
 
   const total = streams.reduce((sum, s) => {
